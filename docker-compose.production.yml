@@ -1,0 +1,38 @@
+volumes:
+  pg_data:
+  static:
+  media:
+
+services:
+  db:
+    image: postgres:13
+    env_file: .env
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  backend:
+    image: azulqilin/kittygram_backend:latest
+    env_file: .env
+    depends_on:
+      - db
+    volumes:
+      - static:/backend_static
+      - media:/media
+
+  frontend:
+    image: azulqilin/kittygram_frontend:latest
+    env_file: .env
+    command: cp -r /app/build/. /static/
+    volumes:
+      - static:/static
+
+  gateway:
+    image: azulqilin/kittygram_gateway:latest
+    env_file: .env
+    depends_on:
+      - backend
+    ports:
+      - 9000:80
+    volumes:
+      - static:/static
+      - media:/media

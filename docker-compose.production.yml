@@ -34,6 +34,7 @@ services:
     restart: always
     depends_on:
       - backend
+      - frontend
     ports:
       - 9000:80
     volumes:

@@ -3,9 +3,12 @@ import datetime as dt
 
 import webcolors
 from django.core.files.base import ContentFile
+from django.db import transaction
 from rest_framework import serializers
 
-from .models import Achievement, AchievementCat, Cat
+from .models import Achievement, Cat
+
+MAX_CAT_AGE = 40
 
 
 class Hex2NameColor(serializers.Field):
@@ -65,41 +68,36 @@ class CatSerializer(serializers.ModelSerializer):
     def get_age(self, obj):
         return dt.datetime.now().year - obj.birth_year
 
+    def validate_birth_year(self, value):
+        current_year = dt.datetime.now().year
+        if not current_year - MAX_CAT_AGE <= value <= current_year:
+            raise serializers.ValidationError(
+                f'Birth year must be between {current_year - MAX_CAT_AGE} '
+                f'and {current_year}.'
+            )
+        return value
+
+    @staticmethod
+    def get_achievements(achievements_data):
+        return [
+            Achievement.objects.get_or_create(**achievement)[0]
+            for achievement in achievements_data
+        ]
+
+    @transaction.atomic
     def create(self, validated_data):
-        if 'achievements' not in self.initial_data:
-            cat = Cat.objects.create(**validated_data)
-            return cat
-        achievements = validated_data.pop('achievements')
+        achievements_data = validated_data.pop('achievements', None)
         cat = Cat.objects.create(**validated_data)
-        for achievement in achievements:
-            current_achievement, status = Achievement.objects.get_or_create(
-                **achievement
-            )
-            AchievementCat.objects.create(
-                achievement=current_achievement, cat=cat
-            )
+        if achievements_data:
+            cat.achievements.set(self.get_achievements(achievements_data))
         return cat
 
+    @transaction.atomic
     def update(self, instance, validated_data):
-        instance.name = validated_data.get('name', instance.name)
-        instance.color = validated_data.get('color', instance.color)
-        instance.birth_year = validated_data.get(
-            'birth_year', instance.birth_year
-        )
-        instance.image = validated_data.get('image', instance.image)
-
-        if 'achievements' not in validated_data:
-            instance.save()
-            return instance
-
-        achievements_data = validated_data.pop('achievements')
-        lst = []
-        for achievement in achievements_data:
-            current_achievement, status = Achievement.objects.get_or_create(
-                **achievement
+        achievements_data = validated_data.pop('achievements', None)
+        instance = super().update(instance, validated_data)
+        if achievements_data is not None:
+            instance.achievements.set(
+                self.get_achievements(achievements_data)
             )
-            lst.append(current_achievement)
-        instance.achievements.set(lst)
-
-        instance.save()
         return instance

@@ -1,13 +1,12 @@
-FROM node:18
+FROM node:22-alpine
+
 WORKDIR /app
 
-COPY package.json package.json
-COPY package-lock.json package-lock.json
-
+COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
 RUN npm run build
-RUN npm install --global http-server
 
-CMD ["npx", "-y", "http-server", "-p", "8000", "/app/build"]
+# Copy the built site into the shared volume and exit.
+CMD ["cp", "-r", "/app/build/.", "/static/"]

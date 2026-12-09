@@ -1,3 +1,4 @@
+"""URL configuration of the Kittygram backend."""
 from cats.views import AchievementViewSet, CatViewSet
 from django.conf import settings
 from django.conf.urls.static import static
@@ -12,8 +13,8 @@ router.register(r'achievements', AchievementViewSet)
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/', include(router.urls)),
-    path('api/', include('djoser.urls')),  # Работа с пользователями
-    path('api/', include('djoser.urls.authtoken')),  # Работа с токенами
+    path('api/', include('djoser.urls')),  # Users
+    path('api/', include('djoser.urls.authtoken')),  # Auth tokens
 ]
 
 if settings.DEBUG:

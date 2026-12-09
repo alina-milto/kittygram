@@ -1,9 +1,12 @@
+"""Admin site settings for cats and achievements."""
 from django.contrib import admin
 
 from .models import Achievement, AchievementCat, Cat
 
 
 class AchievementCatInline(admin.TabularInline):
+    """Show a cat's achievements on the cat page."""
+
     model = AchievementCat
     extra = 1
 

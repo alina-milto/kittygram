@@ -1,3 +1,4 @@
+"""Custom permissions for the cats API."""
 from rest_framework import permissions
 
 

@@ -1,14 +1,20 @@
+"""Serializers for the cats API."""
 import base64
 import datetime as dt
 
 import webcolors
 from django.core.files.base import ContentFile
+from django.db import transaction
 from rest_framework import serializers
 
-from .models import Achievement, AchievementCat, Cat
+from .models import Achievement, Cat
+
+MAX_CAT_AGE = 40
 
 
 class Hex2NameColor(serializers.Field):
+    """Convert a hex color like ``#000000`` into its name (``black``)."""
+
     def to_representation(self, value):
         return value
 
@@ -16,11 +22,13 @@ class Hex2NameColor(serializers.Field):
         try:
             data = webcolors.hex_to_name(data)
         except ValueError:
-            raise serializers.ValidationError('Для этого цвета нет имени')
+            raise serializers.ValidationError('This color has no name.')
         return data
 
 
 class AchievementSerializer(serializers.ModelSerializer):
+    """Achievement as the frontend expects it: ``id`` and name."""
+
     achievement_name = serializers.CharField(source='name')
 
     class Meta:
@@ -29,17 +37,21 @@ class AchievementSerializer(serializers.ModelSerializer):
 
 
 class Base64ImageField(serializers.ImageField):
+    """Accept an image sent as a base64 string (``data:image/...``)."""
+
     def to_internal_value(self, data):
         if isinstance(data, str) and data.startswith('data:image'):
-            format, imgstr = data.split(';base64,')
-            ext = format.split('/')[-1]
-
-            data = ContentFile(base64.b64decode(imgstr), name='temp.' + ext)
-
+            header, image_string = data.split(';base64,')
+            extension = header.split('/')[-1]
+            data = ContentFile(
+                base64.b64decode(image_string), name=f'temp.{extension}'
+            )
         return super().to_internal_value(data)
 
 
 class CatSerializer(serializers.ModelSerializer):
+    """Cat with its achievements, age and image."""
+
     achievements = AchievementSerializer(required=False, many=True)
     color = Hex2NameColor()
     age = serializers.SerializerMethodField()
@@ -58,48 +70,49 @@ class CatSerializer(serializers.ModelSerializer):
         read_only_fields = ('owner',)
 
     def get_image_url(self, obj):
+        """Return the image URL or ``None`` if the cat has no image."""
         if obj.image:
             return obj.image.url
         return None
 
     def get_age(self, obj):
+        """Return the cat's age in full years."""
         return dt.datetime.now().year - obj.birth_year
 
+    def validate_birth_year(self, value):
+        """Reject birth years in the future or too far in the past."""
+        current_year = dt.datetime.now().year
+        if not current_year - MAX_CAT_AGE <= value <= current_year:
+            raise serializers.ValidationError(
+                f'Birth year must be between {current_year - MAX_CAT_AGE} '
+                f'and {current_year}.'
+            )
+        return value
+
+    @staticmethod
+    def get_achievements(achievements_data):
+        """Find existing achievements by name or create new ones."""
+        return [
+            Achievement.objects.get_or_create(**achievement)[0]
+            for achievement in achievements_data
+        ]
+
+    @transaction.atomic
     def create(self, validated_data):
-        if 'achievements' not in self.initial_data:
-            cat = Cat.objects.create(**validated_data)
-            return cat
-        achievements = validated_data.pop('achievements')
+        """Create a cat together with its achievements."""
+        achievements_data = validated_data.pop('achievements', None)
         cat = Cat.objects.create(**validated_data)
-        for achievement in achievements:
-            current_achievement, status = Achievement.objects.get_or_create(
-                **achievement
-            )
-            AchievementCat.objects.create(
-                achievement=current_achievement, cat=cat
-            )
+        if achievements_data:
+            cat.achievements.set(self.get_achievements(achievements_data))
         return cat
 
+    @transaction.atomic
     def update(self, instance, validated_data):
-        instance.name = validated_data.get('name', instance.name)
-        instance.color = validated_data.get('color', instance.color)
-        instance.birth_year = validated_data.get(
-            'birth_year', instance.birth_year
-        )
-        instance.image = validated_data.get('image', instance.image)
-
-        if 'achievements' not in validated_data:
-            instance.save()
-            return instance
-
-        achievements_data = validated_data.pop('achievements')
-        lst = []
-        for achievement in achievements_data:
-            current_achievement, status = Achievement.objects.get_or_create(
-                **achievement
+        """Update a cat; replace achievements only if they were sent."""
+        achievements_data = validated_data.pop('achievements', None)
+        instance = super().update(instance, validated_data)
+        if achievements_data is not None:
+            instance.achievements.set(
+                self.get_achievements(achievements_data)
             )
-            lst.append(current_achievement)
-        instance.achievements.set(lst)
-
-        instance.save()
         return instance

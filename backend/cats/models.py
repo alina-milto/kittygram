@@ -1,3 +1,4 @@
+"""Database models for cats and their achievements."""
 from django.contrib.auth import get_user_model
 from django.db import models
 
@@ -5,6 +6,8 @@ User = get_user_model()
 
 
 class Achievement(models.Model):
+    """Something a cat can be proud of, e.g. 'mouse hunter'."""
+
     name = models.CharField(max_length=64)
 
     def __str__(self):
@@ -12,6 +15,8 @@ class Achievement(models.Model):
 
 
 class Cat(models.Model):
+    """A cat that belongs to a user."""
+
     name = models.CharField(max_length=16)
     color = models.CharField(max_length=16)
     birth_year = models.IntegerField()
@@ -32,6 +37,8 @@ class Cat(models.Model):
 
 
 class AchievementCat(models.Model):
+    """Link between a cat and one of its achievements."""
+
     achievement = models.ForeignKey(Achievement, on_delete=models.CASCADE)
     cat = models.ForeignKey(Cat, on_delete=models.CASCADE)
 

@@ -9,8 +9,10 @@ A small social network for cat owners: users post their cats with a photo,
 color, birth year and achievements. REST API on Django REST Framework,
 React frontend, everything runs with one `docker compose` command.
 
-> The React frontend was provided by Yandex Practicum.
-> My part is the backend, the Docker setup, the tests and CI.
+> Kittygram started as a ready-made app (Django backend and React frontend)
+> provided by Yandex Practicum for a deployment assignment. My work: the
+> Docker setup and CI, backend fixes (ownership permissions, validation,
+> atomic saves, N+1 queries), the admin site and the test suite.
 
 ## Highlights
 

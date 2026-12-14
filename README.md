@@ -22,8 +22,8 @@ React frontend, everything runs with one `docker compose` command.
   transaction, so an error never leaves a half-saved cat.
 - **No N+1 queries** — the cat list takes a fixed number of database queries,
   checked by a test.
-- **Validation** — hex colors are converted to names, impossible birth years
-  are rejected.
+- **Validation** — impossible birth years are rejected (added on top of the
+  original hex-to-color-name conversion).
 - **One-command setup** — migrations and static files are handled on
   container start; the backend waits for a healthy database.
 - **CI** — flake8, pytest on PostgreSQL, frontend tests and a Docker Compose
